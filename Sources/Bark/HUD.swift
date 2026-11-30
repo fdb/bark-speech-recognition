@@ -12,11 +12,11 @@ final class HUD {
         present(HUDView(state: state, message: nil))
     }
 
-    func flash(_ message: String) {
+    func flash(_ message: String, duration: TimeInterval = 1.6) {
         present(HUDView(state: nil, message: message))
         let work = DispatchWorkItem { [weak self] in self?.hide() }
         hideWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)
     }
 
     func hide() {
@@ -67,7 +67,13 @@ private struct HUDView: View {
                 Text("Transcribing")
             } else if let state {
                 LevelBars(level: state.level)
-                Text("Listening")
+                if state.isHandsFree {
+                    Text("Listening")
+                    Text("· \(state.hotkeyPreset.symbol) to stop, Esc to cancel")
+                        .foregroundStyle(.white.opacity(0.65))
+                } else {
+                    Text("Listening")
+                }
             }
         }
         .font(.system(size: 13, weight: .medium))

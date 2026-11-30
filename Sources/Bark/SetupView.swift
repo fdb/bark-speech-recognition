@@ -119,7 +119,7 @@ struct SetupView: View {
             Page(
                 icon: "mic.fill", title: "Allow the microphone",
                 text: """
-                    Bark listens only while you hold right ⌥. The microphone indicator in the menu bar \
+                    Bark listens only while you dictate with \(state.hotkeyPreset.shortName). The microphone indicator in the menu bar \
                     shows when it is on.
                     """
             ) {
@@ -171,7 +171,7 @@ struct SetupView: View {
         case .tryIt:
             Page(
                 icon: "text.cursor", title: "Try it",
-                text: "Click in the box, hold right ⌥, say a sentence, and let go."
+                text: "Click in the box, hold \(state.hotkeyPreset.shortName) (or double-tap for hands-free), say a sentence, and let go."
             ) {
                 TryItField()
                 if !state.isReady {

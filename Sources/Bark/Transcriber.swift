@@ -19,10 +19,11 @@ actor Transcriber {
         var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
         let result = try await asr.transcribe(samples, decoderState: &state)
         // Bark emits <unk> where its training text had a quotation mark; FluidAudio 0.17.7 keeps it.
-        return result.text
+        let cleaned = result.text
             .replacingOccurrences(of: "<unk>", with: "")
-            .replacingOccurrences(of: "  ", with: " ")
+            .replacingOccurrences(of: #"\s{2,}"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        return ReplacementStore.apply(to: cleaned)
     }
 
     func transcribe(file url: URL) async throws -> String {

@@ -20,6 +20,10 @@ struct BarkApp: App {
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
         .defaultLaunchBehavior(state.setupComplete ? .suppressed : .presented)
+
+        Settings {
+            SettingsView(state: state)
+        }
     }
 
     /// The dog from artwork/bark-menubar.svg, as a template image so macOS tints it for the menu bar.
@@ -44,21 +48,56 @@ struct BarkApp: App {
 private struct MenuContent: View {
     let state: AppState
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Text(statusText)
-        if !state.lastTranscript.isEmpty {
-            Button("Copy Last: “\(preview(state.lastTranscript))”") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(state.lastTranscript, forType: .string)
+
+        if state.failedRecordingURL != nil {
+            Divider()
+            Button("Retry Failed Recording") {
+                state.retryFailedRecording()
+            }
+            Button("Reveal Saved Recording in Finder") {
+                state.revealFailedRecording()
+            }
+            Button("Dismiss Saved Recording") {
+                state.dismissFailedRecording()
             }
         }
-        Divider()
-        Button("Setup…") {
-            openWindow(id: "setup")
-            NSApp.activate()
+
+        if !state.recentTranscripts.isEmpty {
+            Divider()
+            Button("Copy Last: “\(preview(state.lastTranscript))”") {
+                copyToClipboard(state.lastTranscript)
+            }
+            Menu("Recent (\(state.recentTranscripts.count))") {
+                ForEach(Array(state.recentTranscripts.enumerated()), id: \.offset) { _, text in
+                    Button("“\(preview(text, limit: 50))”") {
+                        copyToClipboard(text)
+                    }
+                }
+                Divider()
+                Button("Clear Recent") {
+                    state.clearRecentTranscripts()
+                }
+            }
         }
-        Toggle("Open at Login", isOn: Binding(get: { state.openAtLogin }, set: { state.openAtLogin = $0 }))
+
+        Divider()
+        Button("Settings…") {
+            openSettings()
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        .keyboardShortcut(",")
+
+        if !state.isReady {
+            Button("Setup…") {
+                openWindow(id: "setup")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
+
         Divider()
         Button("Quit Bark") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
@@ -72,11 +111,21 @@ private struct MenuContent: View {
         case .downloading: return "Downloading speech model…"
         case .preparing: return "Preparing speech model (first launch takes about 1.5 min)…"
         case .failed: return "Speech model failed to load"
-        case .ready: return "Ready: hold right ⌥ to dictate"
+        case .ready:
+            if state.doubleTapEnabled {
+                return "Ready: hold or double-tap \(state.hotkeyPreset.shortName)"
+            }
+            return "Ready: hold \(state.hotkeyPreset.shortName) to dictate"
         }
     }
 
-    private func preview(_ text: String) -> String {
-        text.count > 40 ? String(text.prefix(40)) + "…" : text
+    private func copyToClipboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    private func preview(_ text: String, limit: Int = 40) -> String {
+        let singleLine = text.replacingOccurrences(of: "\n", with: " ")
+        return singleLine.count > limit ? String(singleLine.prefix(limit)) + "…" : singleLine
     }
 }
